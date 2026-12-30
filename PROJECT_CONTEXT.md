@@ -179,7 +179,7 @@ The agreed direction is **selective encryption only**: the user chooses detected
 
 Use authenticated encryption such as AES-256-GCM. For each encrypted value, store the ciphertext and required nonce and authentication tag, together with a safe placeholder/reference and entity metadata needed to restore the value to the correct location. Use a fresh unique nonce for each encryption under a given key. Never reuse nonces with the same AES-GCM key.
 
-The encryption key must not be stored alongside the encrypted document in a way that gives an attacker both. Never log keys or plaintext sensitive values. Design key handling carefully and document the threat model.
+Implemented in the current feature phase: a 32-byte AES master key derives a per-document AES-256-GCM key using HKDF-SHA256 and a random document ID. Each selected occurrence is encrypted separately with a unique 96-bit nonce and authenticated metadata. The versioned package stores placeholders, ciphertext, categories and source offsets, but not selected plaintext. It does reveal unselected text, categories and occurrence positions. Key backup and sharing behavior, the trust boundary and residual risks are documented in `docs/security.md`.
 
 ### 7.4 Decryption and sharing
 
@@ -190,7 +190,7 @@ The user selected **both sharing options**:
 
 The recipient must be able to decrypt only with the required key/password. Share the encrypted document and key through appropriately separate/secure channels. Authentication tags must be verified before accepting decrypted plaintext.
 
-These are planned later-sprint features, not necessarily Review 1 MVP features.
+Implemented as offline packages. Password envelopes use Argon2id plus AES-256-GCM. Recipient envelopes use RSA-OAEP with SHA-256; recipient private keys are returned only in password-protected packages. Users transfer the generated files and any passphrases themselves. The application has no cloud sharing or key service, and does not establish public-key authenticity beyond displaying a fingerprint for out-of-band checking.
 
 ## 8. Proposed high-level system workflow
 
@@ -205,7 +205,7 @@ These are planned later-sprint features, not necessarily Review 1 MVP features.
 9. User reviews detected entities and selects which values to protect.
 10. Protection module applies the selected operation: masking, anonymization or selective encryption.
 11. Output generator produces a protected document/file.
-12. In a later sprint, authorized decryption restores selected encrypted values.
+12. An authorized user authenticates an encrypted package and restores selected values using its AES key, a password envelope, or a recipient private key.
 13. Evaluation tooling compares predictions with labelled ground truth.
 
 Detection evaluation is primarily a development/research evaluation activity, not necessarily a step every end user must execute.
@@ -226,11 +226,11 @@ Prioritize a small, reliable, demonstrable end-to-end workflow:
 10. Generate/download protected output.
 11. Write and run functional tests with truthful actual results.
 
-Do not let advanced encryption/sharing or extensive NLP experimentation delay the core MVP. They remain part of the broader project plan. Do not mark a feature complete or a test as PASS until it has actually been implemented and executed.
+The core Review 1 workflow is implemented. Selective encryption and offline sharing are now in the current feature phase. Keep the architecture modular and do not mark a feature complete or a test as PASS until it has actually been implemented and executed.
 
 ## 10. Suggested modular project structure
 
-This is a proposal. Inspect the actual repository before creating, moving or overwriting files.
+This was the initial proposal. The current source tree also has API security and evaluation modules, crypto/key-management/sharing adapters, output adapters, and verification scripts. See `docs/architecture.md` for the actual structure.
 
 ```text
 PrivacyGuard/
@@ -268,7 +268,7 @@ PrivacyGuard/
 └── tests/
 ```
 
-Add key-management and sharing modules in a later sprint when encryption is implemented. Keep modules cohesive and avoid unnecessary abstractions or files.
+Keep the implemented key-management and sharing modules cohesive and avoid unnecessary abstractions or files.
 
 ## 11. Team and contribution context
 
@@ -332,32 +332,29 @@ When working in this repository:
 
 ## 15. Current implementation status
 
-**Hybrid detection, grouping, selective protection, evaluation smoke baseline, and protected-document generation implemented.** Python 3.12.10 is at `.venv\Scripts\python.exe`; spaCy 3.8.21 and `en_core_web_sm` 3.8.0 are installed there. After the document-anonymization and group-selection changes, the complete suite reports **55 passed** using `.venv\Scripts\python.exe -m pytest -q`. The protection layer supports category masking, full redaction, partial masking, and stable document-local pseudonyms over the same selected occurrence offsets. Pseudonym mappings are temporary to one request, are not returned or persisted, and are not embedded in output. Partial name fields and disjoint consolidated names retain labels and line breaks; overlapping spans resolve to the widest span. The common protected text is passed unchanged to the existing TXT, DOCX, and PDF writers. Automated checks cover repeated normalized values, distinct people/categories, overlap resolution, invalid method requests, filenames, and content equivalence across all three output formats. No dependencies or Python version were changed. A live Uvicorn check confirmed health `ok`, NLP enabled, both frontend assets served, TXT upload and analysis, two selected PERSON groups, all four protection methods, and all 12 method/output-format combinations (TXT/DOCX/PDF); responses and generated content were checked. The user has since manually confirmed that Select all and drag selection work. An interactive browser download was not manually verified. Pseudonymization is not an anonymity guarantee and has no formal threat-model assessment. Earlier detection evaluation remains a 4-document / 8-entity synthetic smoke baseline and does not represent general detection accuracy. `PrivacyGuard4.pdf` and the earlier uploaded `privacyguard-masked.txt` regression sample were not available in the repository/attachment directory.
+**Implementation status as of this feature phase:** the hybrid detection pipeline, grouped selection, four text transformations, independent TXT/DOCX/PDF generation, selective AES-256-GCM packages, protected key handling, offline password/recipient sharing, and redesigned local workspace are implemented. These notes reflect executed checks below; they are not claims of general PII detection accuracy or production security. Python remains **3.12.10**. Installed versions include spaCy 3.8.21, `en_core_web_sm` 3.8.0, cryptography 51.0.1, argon2-cffi 25.1.0, Playwright 1.66.1, and pytest 9.2.0.
 
 | Feature | Status |
 |---|---|
-| Frontend | Compact group rows with unchecked-by-default checkboxes, count/method badges, Select all control, mouse/pen drag selection, four protection-method choices, and TXT/DOCX/PDF output selection; static assets covered by tests; user manually confirmed Select all and drag selection work; interactive download not manually verified |
-| FastAPI backend | Health, grouped analyze, protection, and output-generation routes implemented; live current workflow verified across all protection methods and output formats |
-| TXT extraction | Implemented; covered by upload workflow tests and live HTTP check |
-| CSV extraction | Implemented; automated extraction/masking test passed; source structure not preserved |
-| PDF extraction | Implemented via PyMuPDF; automated extraction test passed; layout not preserved |
-| DOCX extraction | Implemented via python-docx; automated extraction test passed; layout not preserved |
-| Regex detection | Email and phone implemented; Indian mobile forms validated; tests passed |
-| Custom rule detection | Adjacent first/last name consolidation with component offsets; validated DOB dates; tests passed |
-| spaCy NER | Implemented using `en_core_web_sm` 3.8.0 and spaCy 3.8.21; CPU path tested; optional fallback tested |
-| Classification/result merging | Partial PERSON/LOCATION containment resolved by offsets; nested partial PERSON folded into full-name occurrence; line boundary clipping; department/org handling covered; tests passed |
-| Grouped presentation | Category/value grouping with count, all methods and per-occurrence offsets implemented; tests passed |
-| Masking | Existing category masking remains the default and compatibility path; selected groups protect all distinct occurrences; overlap and offsets tested |
-| Document anonymization | Full redaction, partial masking, and consistent document-local pseudonymization implemented; selected occurrence segments, repeats, categories, overlap, and line breaks tested; pseudonym lookup is transient/not returned/not persisted; no anonymity guarantee or formal threat model |
-| Protected output generation | TXT, DOCX, and PDF adapters accept the shared protected text; input/output formats are independent; MIME types, filenames, content, empty input, errors, and multi-page PDF tested |
-| Detection evaluation | Separate exact-category-and-span evaluator; 4 synthetic docs / 8 labels; TP 8, FP 0, FN 0, precision 1.0, recall 1.0, F1 1.0; limited smoke baseline only |
-| Selective AES-256-GCM encryption | Planned; implementation not verified |
-| Recipient-based sharing | Planned; implementation not verified |
-| Password-based sharing | Planned; implementation not verified |
-| Functional tests | 55 passed using `.venv` Python 3.12.10; full suite executed after document-anonymization changes |
+| Frontend | Responsive workspace; grouped candidates start unchecked; Select all and pointer drag selection; protection method and output format controls; key/package/sharing/evaluation panels; forget-key control; Chrome UI workflow passed |
+| FastAPI | Health, analyze, protection, download, evaluation, encryption, key import/export, and offline-share endpoints implemented; localhost API workflow exercised in Chrome |
+| TXT/CSV/PDF/DOCX extraction | Implemented and covered by the full functional suite; CSV becomes readable text; source layout is not retained |
+| Hybrid detection | Regex, contextual rules, spaCy `en_core_web_sm`; model loads once at startup and remains optional; no accuracy guarantee |
+| Grouping and selection | Category/value grouping, distinct occurrence spans, contributing methods, Select all and drag selection; default unchecked; automated and Chrome checked |
+| Category mask/redact/partial/pseudonymize | Implemented on shared validated spans; overlap and repeated occurrences tested; pseudonyms are transient and not an anonymity guarantee |
+| Output generation | Shared protected text passed to TXT, DOCX, or PDF writer; MIME/filename/content and multipage cases tested; Chrome downloaded all three |
+| Selective encryption | Versioned AES-256-GCM package; HKDF-SHA256 per-document key derivation, unique per-record nonces, authenticated record metadata, whole-package fail-closed decryption; package round trips and tampering tested |
+| Key management | AES key generation and Argon2id/AES-GCM-protected `.pgkey`; RSA-3072 recipient keypair with protected private key and displayed public-key fingerprint; Chrome export/import checked |
+| Offline sharing | Password-protected and RSA-OAEP/SHA-256 recipient-wrapped `.pgshare`; API tests and Chrome create/open flows passed; app does not transfer files/passphrases |
+| Synthetic detection evaluation | 12 documents / 25 labels (8 development, 4 heldout); overall TP 24, FP 1, FN 1, precision/recall/F1 0.96; heldout TP 7/FP 1/FN 1, P/R/F1 0.875; smoke data only, not general accuracy |
+| Full automated tests | **73 passed in 21.15s** with `.venv\Scripts\python.exe -m pytest -q` after pytest 9.2.0 installation |
+| Chrome UI verification | **PASS** with Google Chrome 159.0.8154.113 using `scripts/verify_chrome_ui.py`; all listed document, key, sharing, decrypt, evaluation and mobile checks passed |
+| Dependency audit | `python -m pip_audit`: no known vulnerabilities in auditable installed packages; `en_core_web_sm` 3.8.0 was skipped because it is not resolvable on PyPI |
+| Security review limits | `docs/security.md` records a preliminary threat model. Managed Codex Security scan tools were unavailable; local source review and pip-audit ran. No independent penetration or cryptographic audit is claimed. |
+| Known limitations | Small synthetic evaluation; heldout overlap has one LOCATION false positive and one PERSON false negative. Uploaded text and keys are present in local app process memory during operations. No auth, cloud transfer, secure erasure, malware scanner, layout-preserving PDF/DOCX output, or production-security claim. |
 
 ---
 
 ## 16. Current workflow note
 
-The implementation-status section above records the current repository state. Follow `AGENTS.md` for persistent repository workflow instructions and the user's latest task for the active phase scope.
+The implementation-status section above records the current repository state. Follow `AGENTS.md` for persistent repository workflow instructions and the user's latest task for the active phase scope. See `README.md` for setup and current verification commands, `docs/architecture.md` for component responsibilities, `docs/api.md` for request contracts, `docs/testing.md` for reproducible checks, and `docs/security.md` for the preliminary threat model.

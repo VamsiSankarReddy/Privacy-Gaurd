@@ -41,6 +41,35 @@ def test_upload_and_invalid_file_handling():
     assert client.post('/api/analyze', files={'file': ('empty.txt', b'')}).status_code == 400
 
 
+def test_protection_and_output_enforce_utf8_byte_limits(monkeypatch):
+    import backend.main as api
+
+    monkeypatch.setattr(api, 'MAX_UPLOAD_BYTES', 3)
+    protect_response = client.post('/api/protect', json={
+        'text': 'éé', 'selected': [], 'groups': [],
+    })
+    assert protect_response.status_code == 413
+
+    monkeypatch.setattr(api, 'MAX_OUTPUT_TEXT_BYTES', 3)
+    output_response = client.post('/api/download', json={
+        'text': 'éé', 'output_format': 'txt',
+    })
+    assert output_response.status_code == 413
+
+
+def test_protection_rejects_invalid_unicode_without_echoing_request_text():
+    import json
+
+    response = client.post(
+        '/api/protect',
+        content=json.dumps({'text': '\ud800', 'selected': []}),
+        headers={'Content-Type': 'application/json'},
+    )
+    assert response.status_code == 422
+    assert response.json()['detail'] == 'Request fields are invalid.'
+    assert '\ud800' not in response.text
+
+
 def test_csv_extraction_and_masking_workflow():
     uploaded = client.post('/api/analyze', files={'file': ('contacts.csv', b'name,email\nAda,ada@example.org\n')})
     assert uploaded.status_code == 200
@@ -324,8 +353,11 @@ def test_spacy_spans_stop_at_line_boundaries_in_academic_documents():
 def test_grouped_ui_defaults_to_unselected():
     from pathlib import Path
 
+    page = Path('frontend/index.html').read_text(encoding='utf-8')
     script = Path('frontend/script.js').read_text(encoding='utf-8')
-    assert 'check.checked = false' in script
+    assert 'checkBox.checked = false' in script or 'checkbox.checked = false' in script
+    assert 'id="select-all" type="checkbox"' in page
+    assert 'function syncSelectAll()' in script
 
 
 def test_exact_duplicate_span_merges_methods_and_original_label():
@@ -555,10 +587,11 @@ def test_frontend_assets_expose_output_format_selection_and_download_flow():
     assert 'selectAll.addEventListener(\'change\'' in script.text
     assert 'entityList.addEventListener(\'pointerover\'' in script.text
     assert 'document.addEventListener(\'pointerup\'' in script.text
-    assert "document.querySelectorAll('#entities input:checked')" in script.text
+    assert "entityList.querySelectorAll('input[type=\"checkbox\"]:checked')" in script.text
     assert "fetch('/api/download'" in script.text
-    assert "fetch('/api/protect'" in script.text
-    assert 'privacyguard-${filenameSuffix}.${outputFormat}' in script.text
+    assert "jsonRequest('/api/protect'" in script.text
+    assert 'value="encrypt"' in page.text
+    assert 'privacyguard-${suffix}.${outputFormat}' in script.text
 
 
 def test_full_redaction_and_partial_masking_preserve_separators():
