@@ -11,3 +11,15 @@ uploads/
 outputs/
 dist/
 build/
+# All environment files
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+
+# Runtime documents
+uploads/
+outputs/
