@@ -1,36 +1,248 @@
 {
-  "dataset_name": "PrivacyGuard synthetic detection baseline",
-  "dataset_version": 1,
+  "dataset_name": "PrivacyGuard synthetic exact-span evaluation",
+  "dataset_version": 2,
+  "notes": "Synthetic development and held-out examples. Held-out examples were reserved for reporting and are not a representative deployment sample.",
   "documents": [
     {
-      "doc_id": "synthetic-scorecard-01",
-      "text": "Name: Mira Patel\nEmail: mira.patel@example.test\n",
+      "doc_id": "dev-scorecard-contact-01",
+      "split": "development",
+      "text": "Name: Mira Patel\nEmail: mira.patel@example.test\nPhone: +91 98765 43210\nDOB: 2004-08-15\nMarks: 92%",
       "entities": [
-        {"text": "Mira Patel", "entity_type": "PERSON", "start": 6, "end": 16},
-        {"text": "mira.patel@example.test", "entity_type": "EMAIL", "start": 24, "end": 47}
+        {
+          "text": "Mira Patel",
+          "entity_type": "PERSON",
+          "start": 6,
+          "end": 16
+        },
+        {
+          "text": "mira.patel@example.test",
+          "entity_type": "EMAIL",
+          "start": 24,
+          "end": 47
+        },
+        {
+          "text": "+91 98765 43210",
+          "entity_type": "PHONE",
+          "start": 55,
+          "end": 70
+        },
+        {
+          "text": "2004-08-15",
+          "entity_type": "DATE_OF_BIRTH",
+          "start": 76,
+          "end": 86
+        }
       ]
     },
     {
-      "doc_id": "synthetic-company-location-01",
+      "doc_id": "dev-adjacent-fields-02",
+      "split": "development",
+      "text": "First Name: Kavya\nLast Name: Rao\nRegistration No: 24CS1001",
+      "entities": [
+        {
+          "text": "Kavya Rao",
+          "entity_type": "PERSON",
+          "start": 12,
+          "end": 32,
+          "segments": [
+            [
+              12,
+              17
+            ],
+            [
+              29,
+              32
+            ]
+          ]
+        },
+        {
+          "text": "24CS1001",
+          "entity_type": "STUDENT_ID",
+          "start": 50,
+          "end": 58
+        }
+      ]
+    },
+    {
+      "doc_id": "dev-company-city-state-03",
+      "split": "development",
       "text": "Blue Horizon Technologies opened an office in Hyderabad, Telangana.",
       "entities": [
-        {"text": "Blue Horizon Technologies", "entity_type": "ORG", "start": 0, "end": 25},
-        {"text": "Hyderabad", "entity_type": "LOCATION", "start": 46, "end": 55},
-        {"text": "Telangana", "entity_type": "LOCATION", "start": 57, "end": 66}
+        {
+          "text": "Blue Horizon Technologies",
+          "entity_type": "ORG",
+          "start": 0,
+          "end": 25
+        },
+        {
+          "text": "Hyderabad",
+          "entity_type": "LOCATION",
+          "start": 46,
+          "end": 55
+        },
+        {
+          "text": "Telangana",
+          "entity_type": "LOCATION",
+          "start": 57,
+          "end": 66
+        }
       ]
     },
     {
-      "doc_id": "synthetic-academic-organizations-01",
-      "text": "the Department of Computer Science and Engineering collaborates with SRM Institute. Institute of Technology and Research is nearby.",
+      "doc_id": "dev-institutions-04",
+      "split": "development",
+      "text": "SRM Institute of Science and Technology collaborates with Institute of Technology and Research.",
       "entities": [
-        {"text": "the Department of Computer Science and Engineering", "entity_type": "ORG", "start": 0, "end": 50},
-        {"text": "SRM Institute", "entity_type": "ORG", "start": 69, "end": 82},
-        {"text": "Institute of Technology and Research", "entity_type": "ORG", "start": 84, "end": 120}
+        {
+          "text": "SRM Institute of Science and Technology",
+          "entity_type": "ORG",
+          "start": 0,
+          "end": 39
+        },
+        {
+          "text": "Institute of Technology and Research",
+          "entity_type": "ORG",
+          "start": 58,
+          "end": 94
+        }
       ]
     },
     {
-      "doc_id": "synthetic-negative-headings-01",
-      "text": "Computer Science and Engineering\nAdditional Identification Information\nBachelor of Technology\nTXT, CSV and PDF",
+      "doc_id": "dev-repeated-email-05",
+      "split": "development",
+      "text": "Email: repeat@example.test\nReply to repeat@example.test for updates.",
+      "entities": [
+        {
+          "text": "repeat@example.test",
+          "entity_type": "EMAIL",
+          "start": 7,
+          "end": 26
+        },
+        {
+          "text": "repeat@example.test",
+          "entity_type": "EMAIL",
+          "start": 36,
+          "end": 55
+        }
+      ]
+    },
+    {
+      "doc_id": "dev-negative-academic-text-06",
+      "split": "development",
+      "text": "Computer Science and Engineering\nAdditional Identification Information\nBachelor of Technology\nMarks: 91%",
+      "entities": []
+    },
+    {
+      "doc_id": "dev-address-identifier-07",
+      "split": "development",
+      "text": "Address: 44 Sample Avenue\nStudent ID: PG-2025-0042",
+      "entities": [
+        {
+          "text": "44 Sample Avenue",
+          "entity_type": "ADDRESS",
+          "start": 9,
+          "end": 25
+        },
+        {
+          "text": "PG-2025-0042",
+          "entity_type": "STUDENT_ID",
+          "start": 38,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "doc_id": "dev-indian-phone-date-08",
+      "split": "development",
+      "text": "Phone: 09876543210\nBirth Date: 15/08/2004\nSemester: 88%",
+      "entities": [
+        {
+          "text": "09876543210",
+          "entity_type": "PHONE",
+          "start": 7,
+          "end": 18
+        },
+        {
+          "text": "15/08/2004",
+          "entity_type": "DATE_OF_BIRTH",
+          "start": 31,
+          "end": 41
+        }
+      ]
+    },
+    {
+      "doc_id": "heldout-student-record-09",
+      "split": "heldout",
+      "text": "Student Name: Priya Menon\nStudent ID: PG-26-0301\nDate of Birth: 31/12/1999",
+      "entities": [
+        {
+          "text": "Priya Menon",
+          "entity_type": "PERSON",
+          "start": 14,
+          "end": 25
+        },
+        {
+          "text": "PG-26-0301",
+          "entity_type": "STUDENT_ID",
+          "start": 38,
+          "end": 48
+        },
+        {
+          "text": "31/12/1999",
+          "entity_type": "DATE_OF_BIRTH",
+          "start": 64,
+          "end": 74
+        }
+      ]
+    },
+    {
+      "doc_id": "heldout-company-person-city-10",
+      "split": "heldout",
+      "text": "Orchid Harbor Systems hired Samira Khan in Chennai.",
+      "entities": [
+        {
+          "text": "Orchid Harbor Systems",
+          "entity_type": "ORG",
+          "start": 0,
+          "end": 21
+        },
+        {
+          "text": "Samira Khan",
+          "entity_type": "PERSON",
+          "start": 28,
+          "end": 39
+        },
+        {
+          "text": "Chennai",
+          "entity_type": "LOCATION",
+          "start": 43,
+          "end": 50
+        }
+      ]
+    },
+    {
+      "doc_id": "heldout-overlap-person-11",
+      "split": "heldout",
+      "text": "Name: Ananya Sharma\nAnanya attended the orientation.",
+      "entities": [
+        {
+          "text": "Ananya Sharma",
+          "entity_type": "PERSON",
+          "start": 6,
+          "end": 19
+        },
+        {
+          "text": "Ananya",
+          "entity_type": "PERSON",
+          "start": 6,
+          "end": 12
+        }
+      ]
+    },
+    {
+      "doc_id": "heldout-negative-marks-12",
+      "split": "heldout",
+      "text": "Course: Advanced Physics\nRoom 401\nPercentage: 86%\nEngineering",
       "entities": []
     }
   ]

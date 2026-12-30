@@ -1,60 +1,89 @@
 # PrivacyGuard
 
-PrivacyGuard is a local modular-monolith MVP for reviewing document text, selecting sensitive entities, applying a protection method, and downloading the result as TXT, DOCX, or PDF. Detection is heuristic; users should review every candidate.
+PrivacyGuard is a local modular-monolith application for reviewing document text, selecting sensitive entity groups, and protecting the selected occurrences. It supports category masking, redaction, partial masking, pseudonymization, and selective authenticated encryption. Detection is heuristic: review every candidate and remember that undetected text remains unprotected.
 
 ## Requirements and setup
 
-Use the repository's Python 3.12.10 virtual environment at `.venv`.
+- Python **3.12.10** in the repository `.venv`.
+- TXT, CSV, PDF, and DOCX are accepted as inputs. TXT, DOCX, and PDF are supported as protected document outputs.
+- spaCy's `en_core_web_sm` model is optional. If it is absent, Regex and contextual rule detection continue to run.
+- No GPU, database, hosted account, or cloud-sharing service is required.
+
+Install dependencies and start the server bound to loopback:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-To enable the optional spaCy adapter in a new environment, install `en_core_web_sm` into the same virtual environment with `.\.venv\Scripts\python.exe -m spacy download en_core_web_sm`. The app can still run without the model; Regex and rule-based detection remain available.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). Health and optional NLP status are at `/api/health`. Keep this unauthenticated local development app on loopback; do not expose it to a LAN or public network.
 
-Open http://127.0.0.1:8000. Health/status is available at `/api/health`. The upload limit is 5 MiB. TXT, CSV, PDF, and DOCX inputs are supported. spaCy loads `en_core_web_sm` once at startup when available; if it is unavailable, Regex and rule-based detection remain available.
+To install the optional English model into the same virtual environment:
 
-## Use
+```powershell
+.\.venv\Scripts\python.exe -m spacy download en_core_web_sm
+```
 
-1. Upload a TXT, CSV, PDF, or DOCX document and scan it.
-2. Review the grouped candidates and select the groups to protect. Use **Select all detected groups** for every candidate, or click and drag across group rows to select or clear several at once. Each selected group applies to all its distinct occurrences.
-3. Choose a **Protection method**:
-   - **Category mask** replaces each value with its category, such as `[PERSON]` (the existing default behavior).
-   - **Full redaction** replaces each value with `[REDACTED]`.
-   - **Partial masking** keeps up to the first two characters of each word and replaces the rest with `*`; punctuation, spaces, and line breaks are retained. One-character words are fully masked.
-   - **Pseudonymization** assigns stable document-local tokens such as `PERSON_001`. Repeated values with the same normalized category/value share a token; distinct values and categories get different tokens.
-4. Choose TXT, DOCX, or PDF under **Protected document format**.
-5. Select **Protect selected and download**. One transformation produces the protected text, which is then sent unchanged to the selected output writer.
+The application loads the model once during startup and continues without it if loading fails.
 
-Input and output formats are independent. For example, a PDF can be downloaded as DOCX, and a CSV can be downloaded as PDF. Download names indicate the selected method, for example `privacyguard-redacted.pdf` or `privacyguard-pseudonymized.docx`.
+## Document workflow
 
-Pseudonym assignments are held only during a protection request. The application does not return or persist a reverse lookup map, so its generated output cannot be reversed by PrivacyGuard. Pseudonymization is not a guarantee of anonymity: surrounding document context may still identify a person. Disjoint fields such as First Name and Last Name are transformed as separate value segments so their labels and line breaks remain in place.
+1. Choose or drop a TXT, CSV, PDF, or DOCX file and scan it.
+2. Review grouped candidates. Checkboxes start unchecked. Select groups directly, use **Select all groups**, or click and drag across rows. A selected group applies to all distinct occurrences.
+3. Choose a protection method:
+   - **Category mask** writes placeholders such as `[PERSON]` and remains the default method.
+   - **Full redaction** writes `[REDACTED]`.
+   - **Partial masking** keeps up to two leading characters per word and masks the rest; punctuation and line breaks remain.
+   - **Pseudonymization** assigns stable category tokens such as `PERSON_001` within one request/document. The reverse map is not returned or persisted. Context may still identify a person, so this is not an anonymity guarantee.
+   - **Selective encryption** produces a `.pgenc` package with selected values encrypted and surrounding unselected text readable.
+4. For the first four methods choose TXT, DOCX, or PDF output. The protected text is generated once and passed to the selected writer. Input and output formats are independent.
 
-## Tests
+## Selective encryption and offline sharing
+
+PrivacyGuard derives a per-document key from a random document ID and the user's 32-byte AES key, then encrypts each selected occurrence with AES-256-GCM and unique nonces. Package metadata, placeholders, offsets, categories, and protected text are authenticated. Decryption authenticates every record before returning reconstructed text.
+
+The browser can generate an AES key and export/import it as a passphrase-protected `.pgkey` file. It can also create RSA recipient keys and save the private key only in a passphrase-protected `.pgpriv` file. An encrypted package can be shared as a password-wrapped `.pgshare` file or as an RSA recipient-wrapped `.pgshare` file. PrivacyGuard does not send files or passphrases to another person; the user transfers them separately. Verify a recipient key fingerprint over a trusted channel.
+
+The AES key remains in browser-session memory until the user chooses **Forget key** or closes/reloads the page. Passphrase fields are cleared after successful key/share operations. The local API process handles submitted key material during requests. The app does not save keys to local storage or a database. Python/browser memory is not guaranteed to be securely erased. Losing the only key/passphrase prevents recovery. The encrypted package still exposes unselected text, selected categories, occurrence counts and offsets. Review [the security and threat-model notes](docs/security.md) before using real sensitive documents.
+
+## Tests and verification
+
+Run the complete automated suite:
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Verified result: **55 passed** with `.venv\Scripts\python.exe -m pytest -q`. Coverage includes the existing input/output format coverage plus category masking, redaction, partial masking, pseudonym stability and category separation, repeated occurrences, disjoint name segments, overlap resolution, invalid protection methods, output filenames, and equivalent protected content in TXT, DOCX, and PDF. A live Uvicorn smoke check also passed TXT upload/analyze, selection, all four protection methods, and all three output formats (12 combinations); health and frontend assets returned successfully.
+Verified with Python 3.12.10 and pytest 9.2.0: **73 passed in 21.15s**. Tests include existing upload/extraction/detection/grouping behavior, the four text protection methods, selected group and overlap offsets, encrypted package authentication, wrong keys, tampering and unreferenced placeholders, key backup, password and recipient sharing, UTF-8 request limits, and protected content through TXT/DOCX/PDF outputs.
 
-The latest verification used the project-local Python 3.12.10 interpreter. It did not change the Python version or add dependencies; the existing PyMuPDF and python-docx dependencies provide PDF and DOCX generation.
+Run the Chrome workflow check against installed Google Chrome:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify_chrome_ui.py
+```
+
+Verified using Google Chrome 159.0.8154.113: **PASS** for dashboard/health/evaluation display; upload and detection; unchecked defaults, Select all and drag selection; redacted TXT/DOCX/PDF downloads; encrypted package generation; protected key export/import; AES decryption; password and RSA recipient share/recovery; clearing the active key reference; and a mobile-width layout without page-level horizontal overflow. It uses synthetic documents and a temporary browser profile.
+
+Dependency audit:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip_audit
+```
+
+Verified: **No known vulnerabilities found** for auditable installed packages. `pip-audit` reported `en-core-web-sm 3.8.0` as not found on PyPI and therefore skipped it; this is the separately installed spaCy model package. `pip-audit` is a development verification tool and is not in `requirements.txt`. The managed Codex Security scan tools were not available in this environment; the code received a local security review and the dependency audit above, which are not a substitute for an independent security audit.
 
 ## Detection evaluation
 
-The labelled synthetic corpus is [`docs/detection_eval_synthetic.json`](docs/detection_eval_synthetic.json). It contains document IDs, exact text/category labels, and half-open character offsets. Run the separate exact-span evaluator with:
+The exact category/span evaluator and small synthetic corpus are separate from functional tests. Run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.evaluate_detection
 ```
 
-The current synthetic set has 4 documents and 8 labelled entities. Its recorded TP=8, FP=0, FN=0, precision=1.0, recall=1.0, and F1=1.0 are a small smoke baseline, not general detection accuracy. Results are recorded in [`docs/detection_eval_results.json`](docs/detection_eval_results.json).
+The version 2 corpus contains **12 synthetic documents and 25 labeled entities**: 8 development documents and 4 heldout documents. The executed result is TP=24, FP=1, FN=1, precision=0.96, recall=0.96, F1=0.96 overall. Heldout metrics are TP=7, FP=1, FN=1, P/R/F1=0.875. Development metrics are TP=17, FP=0, FN=0, P/R/F1=1.0. In the heldout overlap example, a PERSON mention is predicted as LOCATION at one span and the expected PERSON span is missed. These are exact results on a very small synthetic smoke corpus; they do **not** estimate general detection accuracy or establish an accuracy improvement. See [`docs/detection_eval_results.json`](docs/detection_eval_results.json) and [testing notes](docs/testing.md).
 
 ## Architecture and limitations
 
-The modular monolith separates extraction, detection/consolidation, grouping, protection transformations, and output generation. The output adapters accept only the shared protected text representation; output format does not change the selected transformation or its offsets. See [`docs/architecture.md`](docs/architecture.md).
+See [architecture](docs/architecture.md) and [API reference](docs/api.md). The modular monolith separates extraction, detection, grouping, selection, protection, encryption, and output generation. TXT and CSV input are converted to readable text. PDF/DOCX output is newly generated from protected text and does not preserve source tables, geometry, images, headers, footers, or exact layout. PDF text wrapping and pagination are implemented; font glyph coverage depends on the available font.
 
-CSV is converted to readable row text. PDF and DOCX downloads are newly generated documents from extracted/protected text, so original tables, page layout, fonts, images, headers, footers, and other source formatting are not preserved. DOCX creates readable paragraphs and line breaks from the text representation. PDF applies text wrapping and pagination with readable margins; available font glyph coverage can vary across platforms and PDF readers.
-
-Detection can miss sensitive data or produce false positives. The small synthetic evaluation is not representative. Files are handled in process memory and are not deliberately persisted. Category masking and full redaction omit source values from the protected output; partial masking intentionally leaves some characters visible. Pseudonyms are consistent within a document but may remain linkable through context. Encryption, database persistence, and recipient/password sharing are outside this phase.
+Protection only applies to selected detected spans. The detector can miss sensitive information or include non-sensitive text. Partial masking intentionally reveals characters. Pseudonymization is not guaranteed anonymity. No database, user authentication, cloud transfer, hardware-backed key storage, malware scanner, or secure key erasure is implemented. The application is a local MVP, not a production security service.

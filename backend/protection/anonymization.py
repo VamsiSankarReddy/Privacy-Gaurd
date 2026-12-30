@@ -17,6 +17,27 @@ class _Replacement:
     identity: tuple[str, str] | None = None
 
 
+def selected_segments(
+    text: str,
+    entities: list[Entity],
+    selected: list[int],
+) -> list[tuple[int, int, str]]:
+    """Return validated, non-overlapping selected source spans in text order."""
+    candidates: list[_Replacement] = []
+    for index in sorted(set(selected)):
+        if index < 0 or index >= len(entities):
+            raise ValueError("A selected entity index is invalid.")
+        entity = entities[index]
+        segments = entity.segments or ((entity.start, entity.end),)
+        for start, end in segments:
+            if start < 0 or end > len(text) or start >= end:
+                raise ValueError("An entity offset is invalid.")
+            candidates.append(_Replacement(start, end, "", entity.entity_type))
+    accepted = _resolve_overlaps(candidates)
+    return [(item.start, item.end, item.entity_type)
+            for item in sorted(accepted, key=lambda item: (item.start, item.end))]
+
+
 def protect_selected(
     text: str,
     entities: list[Entity],

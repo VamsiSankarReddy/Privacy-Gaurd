@@ -1,14 +1,245 @@
 {
-  "dataset_name": "PrivacyGuard synthetic detection baseline",
-  "dataset_version": 1,
-  "document_count": 4,
-  "ground_truth_entity_count": 8,
-  "true_positives": 8,
-  "false_positives": 0,
-  "false_negatives": 0,
-  "precision": 1.0,
-  "recall": 1.0,
-  "f1": 1.0,
-  "matching": "exact entity category and [start, end) span",
-  "limitation": "Small synthetic smoke baseline only; not representative and not a general detection-accuracy estimate."
+  "dataset_name": "PrivacyGuard synthetic exact-span evaluation",
+  "dataset_version": 2,
+  "document_count": 12,
+  "ground_truth_entity_count": 25,
+  "matching": "exact category, [start, end) span, and component spans when disjoint",
+  "true_positives": 24,
+  "false_positives": 1,
+  "false_negatives": 1,
+  "precision": 0.96,
+  "recall": 0.96,
+  "f1": 0.96,
+  "per_category": {
+    "ADDRESS": {
+      "true_positives": 1,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "DATE_OF_BIRTH": {
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "EMAIL": {
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "LOCATION": {
+      "true_positives": 3,
+      "false_positives": 1,
+      "false_negatives": 0,
+      "precision": 0.75,
+      "recall": 1.0,
+      "f1": 0.8571428571428571
+    },
+    "ORG": {
+      "true_positives": 4,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "PERSON": {
+      "true_positives": 5,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "precision": 1.0,
+      "recall": 0.8333333333333334,
+      "f1": 0.9090909090909091
+    },
+    "PHONE": {
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "STUDENT_ID": {
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "per_split": {
+    "development": {
+      "true_positives": 17,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "heldout": {
+      "true_positives": 7,
+      "false_positives": 1,
+      "false_negatives": 1,
+      "precision": 0.875,
+      "recall": 0.875,
+      "f1": 0.875
+    }
+  },
+  "documents": [
+    {
+      "doc_id": "dev-scorecard-contact-01",
+      "split": "development",
+      "expected": 4,
+      "predicted": 4,
+      "true_positives": 4,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "dev-adjacent-fields-02",
+      "split": "development",
+      "expected": 2,
+      "predicted": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "dev-company-city-state-03",
+      "split": "development",
+      "expected": 3,
+      "predicted": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "dev-institutions-04",
+      "split": "development",
+      "expected": 2,
+      "predicted": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "dev-repeated-email-05",
+      "split": "development",
+      "expected": 2,
+      "predicted": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "dev-negative-academic-text-06",
+      "split": "development",
+      "expected": 0,
+      "predicted": 0,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    },
+    {
+      "doc_id": "dev-address-identifier-07",
+      "split": "development",
+      "expected": 2,
+      "predicted": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "dev-indian-phone-date-08",
+      "split": "development",
+      "expected": 2,
+      "predicted": 2,
+      "true_positives": 2,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "heldout-student-record-09",
+      "split": "heldout",
+      "expected": 3,
+      "predicted": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "heldout-company-person-city-10",
+      "split": "heldout",
+      "expected": 3,
+      "predicted": 3,
+      "true_positives": 3,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    {
+      "doc_id": "heldout-overlap-person-11",
+      "split": "heldout",
+      "expected": 2,
+      "predicted": 2,
+      "true_positives": 1,
+      "false_positives": 1,
+      "false_negatives": 1,
+      "precision": 0.5,
+      "recall": 0.5,
+      "f1": 0.5
+    },
+    {
+      "doc_id": "heldout-negative-marks-12",
+      "split": "heldout",
+      "expected": 0,
+      "predicted": 0,
+      "true_positives": 0,
+      "false_positives": 0,
+      "false_negatives": 0,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  ],
+  "nlp_available": true,
+  "limitation": "Synthetic smoke evaluation only; not a general detection-accuracy estimate."
 }
