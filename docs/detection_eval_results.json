@@ -1,0 +1,14 @@
+{
+  "dataset_name": "PrivacyGuard synthetic detection baseline",
+  "dataset_version": 1,
+  "document_count": 4,
+  "ground_truth_entity_count": 8,
+  "true_positives": 8,
+  "false_positives": 0,
+  "false_negatives": 0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "matching": "exact entity category and [start, end) span",
+  "limitation": "Small synthetic smoke baseline only; not representative and not a general detection-accuracy estimate."
+}

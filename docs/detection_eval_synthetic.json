@@ -1,0 +1,37 @@
+{
+  "dataset_name": "PrivacyGuard synthetic detection baseline",
+  "dataset_version": 1,
+  "documents": [
+    {
+      "doc_id": "synthetic-scorecard-01",
+      "text": "Name: Mira Patel\nEmail: mira.patel@example.test\n",
+      "entities": [
+        {"text": "Mira Patel", "entity_type": "PERSON", "start": 6, "end": 16},
+        {"text": "mira.patel@example.test", "entity_type": "EMAIL", "start": 24, "end": 47}
+      ]
+    },
+    {
+      "doc_id": "synthetic-company-location-01",
+      "text": "Blue Horizon Technologies opened an office in Hyderabad, Telangana.",
+      "entities": [
+        {"text": "Blue Horizon Technologies", "entity_type": "ORG", "start": 0, "end": 25},
+        {"text": "Hyderabad", "entity_type": "LOCATION", "start": 46, "end": 55},
+        {"text": "Telangana", "entity_type": "LOCATION", "start": 57, "end": 66}
+      ]
+    },
+    {
+      "doc_id": "synthetic-academic-organizations-01",
+      "text": "the Department of Computer Science and Engineering collaborates with SRM Institute. Institute of Technology and Research is nearby.",
+      "entities": [
+        {"text": "the Department of Computer Science and Engineering", "entity_type": "ORG", "start": 0, "end": 50},
+        {"text": "SRM Institute", "entity_type": "ORG", "start": 69, "end": 82},
+        {"text": "Institute of Technology and Research", "entity_type": "ORG", "start": 84, "end": 120}
+      ]
+    },
+    {
+      "doc_id": "synthetic-negative-headings-01",
+      "text": "Computer Science and Engineering\nAdditional Identification Information\nBachelor of Technology\nTXT, CSV and PDF",
+      "entities": []
+    }
+  ]
+}
