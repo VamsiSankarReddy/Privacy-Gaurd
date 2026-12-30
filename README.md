@@ -34,6 +34,15 @@ Verified result: **46 passed**. Coverage includes all four input formats and all
 
 The latest verification used the project-local Python 3.12.10 interpreter. It did not change the Python version or add dependencies; the existing PyMuPDF and python-docx dependencies provide PDF and DOCX generation.
 
+## Detection evaluation
+
+The labelled synthetic corpus is [`docs/detection_eval_synthetic.json`](docs/detection_eval_synthetic.json). It contains document IDs, exact text/category labels, and half-open character offsets. Run the separate exact-span evaluator with:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.evaluate_detection
+```
+
+The current synthetic set has 4 documents and 8 labelled entities. Its recorded TP=8, FP=0, FN=0, precision=1.0, recall=1.0, and F1=1.0 are a small smoke baseline, not general detection accuracy. Results are recorded in [`docs/detection_eval_results.json`](docs/detection_eval_results.json).
 
 ## Architecture and limitations
 

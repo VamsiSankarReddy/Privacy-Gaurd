@@ -54,3 +54,6 @@ The functional suite exercises the same protected text through TXT, DOCX, and PD
 
 Detection is heuristic and not a guarantee of PII discovery. Grouping is for presentation and does not remove occurrence offsets. Classification rules include positional PERSON-over-LOCATION suppression, nested PERSON span consolidation, standalone academic-discipline filtering, and city/state/country normalization. Explicit department entities remain eligible as ORG. These rules have not been evaluated on representative real-world ground truth.
 
+## Detection evaluation
+
+The synthetic labelled corpus and exact-span evaluator are separate from the ordinary functional suite. Run `python -m scripts.evaluate_detection` from the repository root. The evaluator matches document ID, category, and half-open start/end offsets exactly, and reports TP/FP/FN, precision, recall and F1. The current 4-document, 8-entity synthetic smoke set produced TP=8, FP=0, FN=0, precision=1.0, recall=1.0 and F1=1.0. See `docs/detection_eval_results.json`. This small synthetic result is not representative of expected deployment performance. Tighten CSV source mapping before claiming source-format output. Encryption remains outside this phase.
