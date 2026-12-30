@@ -8,6 +8,7 @@ from backend.detection.pipeline import Entity
 from backend.detection.grouping import group_entities
 from backend.main import app
 from backend.protection.masking import mask_selected
+from backend.protection.anonymization import protect_selected
 from backend.detection.spacy_detector import load_spacy_detector
 
 client = TestClient(app)
@@ -546,5 +547,146 @@ def test_frontend_assets_expose_output_format_selection_and_download_flow():
     assert page.status_code == script.status_code == 200
     assert 'name="output-format" value="txt"' in page.text
     assert 'value="docx"' in page.text and 'value="pdf"' in page.text
+    assert 'name="protection-method" value="mask"' in page.text
+    assert all(f'value="{method}"' in page.text
+               for method in ('redact', 'partial', 'pseudonymize'))
+    assert 'id="select-all" type="checkbox"' in page.text
+    assert 'click and drag across the group rows' in page.text
+    assert 'selectAll.addEventListener(\'change\'' in script.text
+    assert 'entityList.addEventListener(\'pointerover\'' in script.text
+    assert 'document.addEventListener(\'pointerup\'' in script.text
+    assert "document.querySelectorAll('#entities input:checked')" in script.text
     assert "fetch('/api/download'" in script.text
-    assert 'privacyguard-masked.${outputFormat}' in script.text
+    assert "fetch('/api/protect'" in script.text
+    assert 'privacyguard-${filenameSuffix}.${outputFormat}' in script.text
+
+
+def test_full_redaction_and_partial_masking_preserve_separators():
+    text = 'Ananya Sharma, DOB 15/08/2004'
+    person = Entity('PERSON', 0, 13, 'rule')
+    date_start = text.index('15/08/2004')
+    dob = Entity('DATE_OF_BIRTH', date_start, date_start + len('15/08/2004'), 'rule')
+    assert protect_selected(text, [person], [0], 'redact') == '[REDACTED], DOB 15/08/2004'
+    assert protect_selected(text, [person], [0], 'partial') == 'An**** Sh****, DOB 15/08/2004'
+    assert protect_selected(text, [dob], [0], 'redact') == 'Ananya Sharma, DOB [REDACTED]'
+
+
+def test_pseudonyms_repeat_for_normalized_values_and_differ_for_entities():
+    text = 'Ananya Sharma / ANANYA   SHARMA / Rahul Verma'
+    entities = [
+        Entity('PERSON', 0, len('Ananya Sharma'), 'rule'),
+        Entity('PERSON', text.index('ANANYA'), text.index('ANANYA') + len('ANANYA   SHARMA'), 'nlp'),
+        Entity('PERSON', text.index('Rahul'), len(text), 'rule'),
+    ]
+    protected = protect_selected(text, entities, [0, 1, 2], 'pseudonymize')
+    assert protected == 'PERSON_001 / PERSON_001 / PERSON_002'
+
+
+def test_pseudonym_categories_are_separate_and_values_are_not_in_tokens():
+    text = 'Person: Ananya; Organization: Ananya'
+    person_start = text.index('Ananya')
+    organization_start = text.rindex('Ananya')
+    entities = [
+        Entity('PERSON', person_start, person_start + 6, 'rule'),
+        Entity('ORG', organization_start, organization_start + 6, 'nlp'),
+    ]
+    protected = protect_selected(text, entities, [0, 1], 'pseudonymize')
+    assert protected == 'Person: PERSON_001; Organization: ORG_001'
+    assert 'Ananya' not in protected
+
+
+def test_disjoint_segments_preserve_labels_and_line_breaks_for_all_methods():
+    text = 'First Name: Ananya\nLast Name: Sharma\nCourse: Physics'
+    first_start = text.index('Ananya')
+    last_start = text.index('Sharma')
+    full_name = Entity(
+        'PERSON', first_start, last_start + len('Sharma'), 'rule',
+        segments=((first_start, first_start + len('Ananya')),
+                  (last_start, last_start + len('Sharma'))),
+    )
+    assert protect_selected(text, [full_name], [0], 'redact') == \
+        'First Name: [REDACTED]\nLast Name: [REDACTED]\nCourse: Physics'
+    assert protect_selected(text, [full_name], [0], 'partial') == \
+        'First Name: An****\nLast Name: Sh****\nCourse: Physics'
+    assert protect_selected(text, [full_name], [0], 'pseudonymize') == \
+        'First Name: PERSON_001\nLast Name: PERSON_001\nCourse: Physics'
+
+
+def test_overlapping_spans_are_resolved_before_each_protection_method():
+    text = 'Ananya Sharma'
+    entities = [Entity('PERSON', 0, len(text), 'rule'), Entity('PERSON', 0, 6, 'nlp')]
+    assert protect_selected(text, entities, [0, 1], 'redact') == '[REDACTED]'
+    assert protect_selected(text, entities, [0, 1], 'partial') == 'An**** Sh****'
+    assert protect_selected(text, entities, [0, 1], 'pseudonymize') == 'PERSON_001'
+
+
+def test_protect_api_applies_selected_groups_and_exposes_no_mapping():
+    text = 'Name: Ananya Sharma\nName: Ananya Sharma\nName: Rahul Verma'
+    groups = [group.public(text) for group in group_entities(text, detect(text))]
+    person_groups = [index for index, group in enumerate(groups) if group['entity_type'] == 'PERSON']
+    response = client.post('/api/protect', json={
+        'text': text, 'groups': groups, 'selected': person_groups,
+        'protection_method': 'pseudonymize',
+    })
+    assert response.status_code == 200
+    assert set(response.json()) == {'text'}
+    assert response.json()['text'] == \
+        'Name: PERSON_001\nName: PERSON_001\nName: PERSON_002'
+
+
+def test_all_protection_methods_feed_the_same_three_output_adapters():
+    text = 'Name: Ananya Sharma\nName: Ananya Sharma\nName: Rahul Verma'
+    groups = [group.public(text) for group in group_entities(text, detect(text))]
+    selected = [index for index, group in enumerate(groups) if group['entity_type'] == 'PERSON']
+    expected_by_method = {
+        'mask': 'Name: [PERSON]\nName: [PERSON]\nName: [PERSON]',
+        'redact': 'Name: [REDACTED]\nName: [REDACTED]\nName: [REDACTED]',
+        'partial': 'Name: An**** Sh****\nName: An**** Sh****\nName: Ra*** Ve***',
+        'pseudonymize': 'Name: PERSON_001\nName: PERSON_001\nName: PERSON_002',
+    }
+    for method, expected in expected_by_method.items():
+        protected_response = client.post('/api/protect', json={
+            'text': text, 'groups': groups, 'selected': selected,
+            'protection_method': method,
+        })
+        assert protected_response.status_code == 200
+        protected_text = protected_response.json()['text']
+        assert protected_text == expected
+        rendered_formats = []
+        for output_format in ('txt', 'docx', 'pdf'):
+            generated = client.post('/api/download', json={
+                'text': protected_text,
+                'output_format': output_format,
+                'protection_method': method,
+            })
+            assert generated.status_code == 200
+            assert f'privacyguard-' in generated.headers['content-disposition']
+            rendered = _text_from_download(output_format, generated.content)
+            if output_format == 'pdf':
+                rendered = _normalized_whitespace(rendered)
+                expected_rendered = _normalized_whitespace(expected)
+            else:
+                expected_rendered = expected
+            assert rendered == expected_rendered
+            rendered_formats.append(_normalized_whitespace(rendered))
+        assert len(set(rendered_formats)) == 1
+
+
+def test_invalid_protection_method_is_rejected_by_protection_and_download_apis():
+    response = client.post('/api/protect', json={
+        'text': 'Name: Ada', 'entities': [], 'selected': [], 'protection_method': 'encrypt',
+    })
+    assert response.status_code == 422
+    download = client.post('/api/download', json={
+        'text': 'protected', 'output_format': 'txt', 'protection_method': 'encrypt',
+    })
+    assert download.status_code == 422
+
+
+def test_download_filename_identifies_protection_method():
+    response = client.post('/api/download', json={
+        'text': 'PERSON_001', 'output_format': 'txt', 'protection_method': 'pseudonymize',
+    })
+    assert response.status_code == 200
+    assert response.headers['content-disposition'] == \
+        'attachment; filename="privacyguard-pseudonymized.txt"'
